@@ -3,17 +3,26 @@ plfs_duckdb_v*.sql
 
 # raw microdata staged locally when adding a new survey year (see README)
 data-raw/
-
 # R session and project files
 .Rhistory
 .RData
 .Rproj.user/
 *.Rproj
-
 # package build artifacts
 /*.Rcheck/
 *.tar.gz
-
 # OS
 .DS_Store
 Thumbs.db
+# microdata and local databases: never commit (MoSPI terms of use)
+data-tidy/
+*.sav
+*.dta
+*.Nesstar
+*.nesstar
+*.zip
+*.rar
+*.duckdb
+*.duckdb.wal
+*_duckdb_v*.sql
+*.sql.wal

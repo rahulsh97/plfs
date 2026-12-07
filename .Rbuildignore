@@ -6,3 +6,6 @@
 ^.*\.Rproj$
 ^build_data_coverage_chart\.R$
 ^LICENSE\.md$
+^data-raw$
+^data-tidy$
+^cran-comments\.md$
