@@ -2,7 +2,7 @@
 % Please edit documentation in R/download.r
 \name{plfs_download}
 \alias{plfs_download}
-\title{Download the Periodic Labour Force Survey database from GitHub (2018-19 to 2023-24)}
+\title{Download a maintainer-published Periodic Labour Force Survey database from GitHub (2018-19 to 2023-24)}
 \usage{
 plfs_download(ver = NULL)
 }
@@ -11,7 +11,8 @@ plfs_download(ver = NULL)
 versions at \url{https://github.com/rahulsh97/plfs/releases}.}
 }
 \description{
-This function downloads the database from GitHub and creates a local database (DuckDB) with the data. These
+Only works if the maintainer has published a database release with redistribution rights.
+Otherwise build the database yourself with \code{\link[=plfs_build]{plfs_build()}}. This function downloads the database from GitHub and creates a local database (DuckDB) with the data. These
 datasets cannot be included in the package due to their size and CRAN file size limits.
 }
 \examples{

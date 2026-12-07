@@ -34,6 +34,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Refuse microdata and local databases
+        shell: bash
+        run: |
+          if git ls-files | grep -iE '[.](sav|dta|nesstar|zip|rar|duckdb)$|_duckdb_v.*[.]sql$|^data-raw/'; then
+            echo "Microdata or database files are tracked. Remove them (MoSPI terms of use)."
+            exit 1
+          fi
+
       - uses: r-lib/actions/setup-pandoc@v2
 
       - uses: r-lib/actions/setup-r@v2

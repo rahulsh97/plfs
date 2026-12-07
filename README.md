@@ -30,61 +30,87 @@ database.
 
 ## What the package does and does not download or redistribute
 
-- The package itself ships **no PLFS microdata**. It ships only R
-  code, the list of available survey years, and a small amount of
-  public reference material (Indian state boundaries, and the
-  official PLFS data-layout and district-code workbooks in
-  `region-codes/`) used to work with the data once you have it.
-- `plfs_download()` fetches a maintainer-prepared, tidied DuckDB
-  database from this repository’s [GitHub
-  Releases](https://github.com/rahulsh97/plfs/releases) and stores it
-  on your own machine, under your R user data directory by default, or
-  under the `plfs_PATH` environment variable if you set one. Nothing
-  you do with the package uploads data anywhere.
-- The underlying PLFS microdata is published by the Ministry of
-  Statistics and Programme Implementation (MoSPI) through the
-  [microdata.gov.in](https://microdata.gov.in/NADA/index.php/catalog/PLFS)
-  portal. Review MoSPI’s own terms of use before publishing or
-  redistributing derived work, particularly if you extend this package
-  with additional survey years.
-- No function in this package requires a login, API key, or other
-  credential.
+- The package ships **no PLFS microdata**. It ships R code, the list of supported survey years, the official download links, synthetic example files and a small amount of public reference material.
+- You download the official files yourself from the MoSPI microdata portal and the package builds a DuckDB database on your own computer. Nothing is uploaded anywhere.
+- MoSPI's microdata [terms of use](https://microdata.gov.in/NADA/index.php/terms-of-use) say the data "shall not be redistributed or sold" without the Microdata Library's prior written agreement. No open licence covers the microdata, and the terms make no exception for processed or derived unit-level files (checked 7 December 2026). For that reason no database is published on GitHub, and you should not commit or share your local database.
+- `plfs_download()` is kept for a future maintainer release made with written permission from MoSPI. No such release exists, so the function stops with a message pointing to the local workflow.
+- No function requires a login, API key or other credential. The MoSPI portal itself needs a free account.
+
+## Get the official files
+
+Register at <https://microdata.gov.in>, open the "Get microdata" page for each year, accept the terms and download the full data. Supported years are 2018-19 to 2023-24:
+
+| Year | Catalogue | Download |
+|---|---|---|
+| 2018-19 | [216](https://microdata.gov.in/NADA/index.php/catalog/216) | [Get microdata](https://microdata.gov.in/NADA/index.php/catalog/216/get-microdata) |
+| 2019-20 | [217](https://microdata.gov.in/NADA/index.php/catalog/217) | [Get microdata](https://microdata.gov.in/NADA/index.php/catalog/217/get-microdata) |
+| 2020-21 | [206](https://microdata.gov.in/NADA/index.php/catalog/206) | [Get microdata](https://microdata.gov.in/NADA/index.php/catalog/206/get-microdata) |
+| 2021-22 | [214](https://microdata.gov.in/NADA/index.php/catalog/214) | [Get microdata](https://microdata.gov.in/NADA/index.php/catalog/214/get-microdata) |
+| 2022-23 | [210](https://microdata.gov.in/NADA/index.php/catalog/210) | [Get microdata](https://microdata.gov.in/NADA/index.php/catalog/210/get-microdata) |
+| 2023-24 | [213](https://microdata.gov.in/NADA/index.php/catalog/213) | [Get microdata](https://microdata.gov.in/NADA/index.php/catalog/213/get-microdata) |
+
+The package reads SPSS (`.sav`), Stata (`.dta`) and CSV files, plus any DDI metadata (`.xml`) in the same folder. If a year is supplied only as a `.Nesstar` file, open it in Nesstar Explorer (included in the MoSPI download), export the datasets to SPSS with "Export Datasets" and the metadata with "Export DDI". Put each year in its own folder, or keep the `.zip` file, with the year in the name:
+
+```
+raw/
+  201819/        or  raw/2018-19.zip
+  202324/
+```
 
 ## Installation
 
-``` r
+```r
 # install.packages("pak")
 pak::pak("rahulsh97/plfs")
 ```
 
 ## Quick start
 
-``` r
+```r
 library(plfs)
 
-# survey years currently available
-available_datasets
+plfs_sources()                 # official catalogue and download links
+plfs_build("path/to/raw")      # import every year found, then validate
+res <- plfs_validate()         # observations, identifiers, weights, missing values, consistency
+res[res$status != "pass", ]
 
-# download the tidied database (one-time; the file is large, so this is
-# not run automatically when this README is built)
-plfs_download()
+con <- plfs_connect()          # read-only DBI connection
+DBI::dbListTables(con)
+DBI::dbGetQuery(con, "SELECT * FROM _files")       # tables, record counts, DDI counts
+DBI::dbGetQuery(con, "SELECT * FROM _variables")   # variable labels
+DBI::dbDisconnect(con, shutdown = TRUE)
+```
 
-# path to your local copy of the database
-plfs_file_path()
+The database is stored under your R user data directory, or under the `plfs_PATH` environment variable if you set one. `plfs_validate()` also takes `ids`, a named list of identifier columns per table, to check that records are unique. Identifier names differ between rounds, so take them from the round's DDI metadata or data layout file.
+
+## Try it without microdata
+
+Synthetic files with the same structure as an official download (an SPSS file, a CSV file and DDI metadata) are generated at random. They are not derived from any real respondent.
+
+```r
+library(plfs)
+db <- plfs_example_db()                       # two synthetic years in a temporary folder
+plfs_validate(db, ids = plfs_example_ids())
+plfs_delete_dir(db)
 ```
 
 ## Principal functions
 
 | Function | What it does |
-|----|----|
-| `available_datasets` | Character vector of the PLFS survey years currently included in the database (see “What data this supports”). |
-| `plfs_download(ver = NULL)` | Downloads the tidied DuckDB database from this repository’s GitHub Releases and stores it locally. Skips the download if a matching local copy already exists for your installed DuckDB version. |
-| `plfs_file_path(dir = ...)` | Returns the local file path to the DuckDB database, without connecting to it. |
-| `plfs_delete(ask = TRUE)` | Deletes the local database directory. Prompts for confirmation unless `ask = FALSE`. |
+|---|---|
+| `plfs_sources()` | Official catalogue and download links for every supported year. |
+| `plfs_build(raw_dir)` | Imports every year found in `raw_dir` and validates the result. Lists missing years with their download link. |
+| `plfs_import(path, year)` | Imports one year from a folder or `.zip` file. Keeps variable and value labels and DDI record counts. |
+| `plfs_validate()` | Checks observations against DDI counts, duplicate records and identifiers, survey weights, empty columns and column changes across years. |
+| `plfs_connect()` | Opens a read-only connection to the local database. |
+| `plfs_read_ddi(file)` | Reads a DDI metadata file into a tidy nested list. |
+| `plfs_example_files()`, `plfs_example_db()` | Synthetic demonstration data. |
+| `plfs_file_path()`, `plfs_delete()` | Path to, and removal of, the local database. |
+| `available_datasets` | Supported survey years. |
 
 ## Example: querying the database
 
-Once `plfs_download()` has run, the database is a normal DuckDB file
+Once the database is built, it is a normal DuckDB file
 you can query with `DBI` or `dplyr`. This example checks the
 proportion of observations by social group (`b3q4_hhrv`) in the survey
 (see the [NADA data
@@ -95,7 +121,7 @@ for variable codes):
 library(dplyr)
 library(duckdb)
 
-con <- dbConnect(duckdb(), plfs_file_path())
+con <- plfs_connect()
 
 dbListTables(con)
 
@@ -173,23 +199,10 @@ aggregate instead of a coverage inventory.
 
 ## Adding older or newer years
 
-Be sure to use the yearly survey (for example, Jul 23 to Jun 24, see
-the [PLFS
-catalogue](https://microdata.gov.in/NADA/index.php/catalog/PLFS/?page=1&sort_order=desc&ps=15&repo=PLFS)):
-
-1.  Install the Nesstar Explorer (the PLFS 2023-24 release includes
-    it).
-2.  Extract the RAR/ZIP files downloaded from the microdata website to
-    `data-raw/202324`, or whichever year you are adding.
-3.  Export the `.Nesstar` file to Stata (SAV) format with “Export
-    Datasets”, and the metadata with “Export DDI”, using the Nesstar
-    Explorer.
-4.  Update `00-tidy-data.r` and run it.
-5.  Update the available datasets in `R/available_datasets.R`.
-6.  Upload the new RDS files to the “Releases” section of the GitHub
-    repository.
-7.  Regenerate the local database with `plfs_delete()` and
-    `plfs_download()`.
+1. Add the year and its catalogue number to `plfs_sources()` in `R/sources.R`, and the year to `R/available_datasets.R`.
+2. Download the files from the portal into `data-raw/<year>` (git-ignored) and run `00-tidy-data.r`, which calls `plfs_build("data-raw")`.
+3. Review `plfs_validate()` and add the round's identifier columns to the README if they differ.
+4. Never commit the files or the database: `.gitignore` excludes them, and CI fails if a microdata file is tracked.
 
 ## Relationship to the wider India data ecosystem
 
